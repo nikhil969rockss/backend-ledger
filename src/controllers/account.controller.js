@@ -4,7 +4,7 @@ import asyncHandler from "../lib/asyncHandler.js";
 import {
   createAccount,
   getAllAccounts,
-  getUserAccountById,
+  getUserAccountByUserIdAndAccountId,
 } from "../services/account.service.js";
 
 export const createAccountController = asyncHandler(async (req, res, next) => {
@@ -29,7 +29,7 @@ export const getUserAccountsController = asyncHandler(
 export const getAccountBalanceController = asyncHandler(
   async (req, res, next) => {
     const { accountId } = req.params;
-    const account = await getUserAccountById({
+    const account = await getUserAccountByUserIdAndAccountId({
       accountId,
       userId: req.user._id,
     });
