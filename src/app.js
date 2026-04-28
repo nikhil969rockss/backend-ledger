@@ -1,17 +1,20 @@
-const express = require("express");
-const cookieParser = require("cookie-parser");
+import express from "express";
+import cookieParser from "cookie-parser";
+import cors from "cors";
 
 const app = express();
 
+// middlewares
 app.use(express.json());
 app.use(cookieParser());
+app.use(cors());
 
 /**
  * - Routes required
  */
-const authRouter = require("./routes/auth.routes");
-const accountRouter = require("./routes/account.routes");
-const transactionRoutes = require("./routes/transaction.routes");
+import authRoutes from "./routes/auth.routes.js";
+import accountRoutes from "./routes/account.routes.js";
+import transactionRoutes from "./routes/transaction.routes.js";
 
 /**
  * - Use Routes
@@ -21,8 +24,13 @@ app.get("/", (req, res) => {
   res.send("Ledger Service is up and running");
 });
 
-app.use("/api/auth", authRouter);
-app.use("/api/accounts", accountRouter);
+app.use("/api/auth", authRoutes);
+app.use("/api/accounts", accountRoutes);
 app.use("/api/transactions", transactionRoutes);
 
-module.exports = app;
+// global error handler
+import gloablErrorMiddleware from "./middleware/globalError.middleware.js";
+
+app.use(gloablErrorMiddleware);
+
+export default app;
