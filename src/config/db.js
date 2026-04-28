@@ -1,7 +1,7 @@
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
-function connectToDB() {
-  mongoose
+async function connectToDB() {
+  await mongoose
     .connect(process.env.MONGO_URI)
     .then(() => {
       console.log("server is connected to DB");
@@ -12,4 +12,4 @@ function connectToDB() {
     });
 }
 
-module.exports = connectToDB;
+export default connectToDB;

@@ -1,116 +1,97 @@
-const userModel = require("../models/user.model")
-const jwt = require("jsonwebtoken")
-const emailService = require("../services/email.service")
-const tokenBlackListModel = require("../models/blackList.model")
+import ApiError from "../lib/ApiError.js";
+import ApiResponse from "../lib/ApiResponse.js";
+import asyncHandler from "../lib/asyncHandler.js";
+import { createToken } from "../lib/token.js";
+import { createUser, getUserByEmailOrID } from "../services/user.service.js";
+import { sendRegistrationEmail } from "../services/email.service.js";
+import { addTokenToBlackList } from "../services/blacklist.service.js";
 
 /**
-* - user register controller
-* - POST /api/auth/register
-*/
-async function userRegisterController(req, res) {
-    const { email, password, name } = req.body
+ * - user register controller
+ * - POST /api/auth/register
+ */
 
-    const isExists = await userModel.findOne({
-        email: email
-    })
+export const userRegisterController = asyncHandler(async (req, res, next) => {
+  const { email, password, name } = req.body;
 
-    if (isExists) {
-        return res.status(422).json({
-            message: "User already exists with email.",
-            status: "failed"
-        })
-    }
+  if (!email || !password || !name) {
+    throw new ApiError(400, "Email, password and name are required");
+  }
+  const isUserAlreadyExists = await getUserByEmailOrID({ email });
 
-    const user = await userModel.create({
-        email, password, name
-    })
+  if (isUserAlreadyExists) {
+    throw new ApiError(400, "User already exists with this email");
+  }
 
-    const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET, { expiresIn: "3d" })
+  const user = await createUser({ email, name, password });
 
-    res.cookie("token", token)
+  const token = createToken(user);
 
-    res.status(201).json({
-        user: {
-            _id: user._id,
-            email: user.email,
-            name: user.name
-        },
-        token
-    })
+  res.cookie("token", token);
 
-    await emailService.sendRegistrationEmail(user.email, user.name)
-}
+  const response = {
+    user,
+    token,
+  };
+
+  res
+    .status(201)
+    .json(new ApiResponse(201, "user registered successfully", response));
+
+  await sendRegistrationEmail(user.email, user.name);
+});
 
 /**
  * - User Login Controller
  * - POST /api/auth/login
-  */
+ */
 
-async function userLoginController(req, res) {
-    const { email, password } = req.body
+export const userLoginController = asyncHandler(async (req, res, next) => {
+  const { email, password } = req.body;
+  if (!email || !password) {
+    throw new ApiError(400, "Email and password are required");
+  }
+  const registeredUser = await getUserByEmailOrID({ email }, true);
 
-    const user = await userModel.findOne({ email }).select("+password")
+  if (!registeredUser) {
+    throw new ApiError(401, "Email or password is INVALID");
+  }
+  const isPasswordValid = await registeredUser.comparePassword(password);
 
-    if (!user) {
-        return res.status(401).json({
-            message: "Email or password is INVALID"
-        })
-    }
+  if (!isPasswordValid) {
+    throw new ApiError(401, "Email or password is INVALID");
+  }
+  const token = createToken(registeredUser);
 
-    const isValidPassword = await user.comparePassword(password)
+  res.cookie("token", token);
 
-    if (!isValidPassword) {
-        return res.status(401).json({
-            message: "Email or password is INVALID"
-        })
-    }
-
-    const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET, { expiresIn: "3d" })
-
-    res.cookie("token", token)
-
-    res.status(200).json({
-        user: {
-            _id: user._id,
-            email: user.email,
-            name: user.name
-        },
-        token
-    })
-
-}
-
+  const response = {
+    user: registeredUser,
+    token,
+  };
+  return res
+    .status(200)
+    .json(new ApiResponse(200, "user logged in successfully", response));
+});
 
 /**
  * - User Logout Controller
  * - POST /api/auth/logout
-  */
-async function userLogoutController(req, res) {
-    const token = req.cookies.token || req.headers.authorization?.split(" ")[ 1 ]
+ */
 
-    if (!token) {
-        return res.status(200).json({
-            message: "User logged out successfully"
-        })
-    }
+export const userLogoutController = asyncHandler(async (req, res, next) => {
+  const token = req.cookies.token || req.headers.authorization?.split(" ")[1];
 
+  if (!token) {
+    return res
+      .status(200)
+      .json(new ApiResponse(200, "User logged out successfully"));
+  }
 
+  await addTokenToBlackList(token);
+  res.clearCookie("token");
 
-    await tokenBlackListModel.create({
-        token: token
-    })
-
-    res.clearCookie("token")
-
-    res.status(200).json({
-        message: "User logged out successfully"
-    })
-
-}
-
-
-module.exports = {
-    userRegisterController,
-    userLoginController,
-    userLogoutController
-}
+  return res
+    .status(200)
+    .json(new ApiResponse(200, "User logged out successfully"));
+});

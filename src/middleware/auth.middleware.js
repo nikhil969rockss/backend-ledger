@@ -1,76 +1,50 @@
-const userModel = require("../models/user.model");
-const jwt = require("jsonwebtoken");
-const tokenBlackListModel = require("../models/blackList.model");
+import userModel from "../models/user.model.js";
+import jwt from "jsonwebtoken";
+import tokenBlackListModel from "../models/blackList.model.js";
+import asyncHandler from "../lib/asyncHandler.js";
+import ApiError from "../lib/ApiError.js";
+import { verifyToken } from "../lib/token.js";
+import { getSystemUser, getUserByEmailOrID } from "../services/user.service.js";
+import { findBlacklistedToken } from "../services/blacklist.service.js";
 
-async function authMiddleware(req, res, next) {
+export const authMiddleware = asyncHandler(async (req, res, next) => {
   const token = req.cookies.token || req.headers.authorization?.split(" ")[1];
 
   if (!token) {
-    return res.status(401).json({
-      message: "Unauthorized access, token is missing",
-    });
+    throw new ApiError(401, "Unauthorized access, token is missing");
   }
-
-  const isBlacklisted = await tokenBlackListModel.findOne({ token });
+  const isBlacklisted = await findBlacklistedToken(token);
 
   if (isBlacklisted) {
-    return res.status(401).json({
-      message: "Unauthorized access, token is invalid",
-    });
+    throw new ApiError(401, "Unauthorized access, token is invalid");
   }
+  const decoded = verifyToken(token);
 
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+  const user = await getUserByEmailOrID({ id: decoded.userId });
+  req.user = user;
+  next();
+});
 
-    const user = await userModel.findById(decoded.userId);
-
-    req.user = user;
-
-    return next();
-  } catch (err) {
-    return res.status(401).json({
-      message: "Unauthorized access, token is invalid",
-    });
-  }
-}
-async function authSystemUserMiddleware(req, res, next) {
+export const authSystemUserMiddleware = asyncHandler(async (req, res, next) => {
   const token = req.cookies.token || req.headers.authorization?.split(" ")[1];
 
   if (!token) {
-    return res.status(401).json({
-      message: "Unauthorized access, token is missing",
-    });
+    throw new ApiError(401, "Unauthorized access, token is missing");
   }
-
-  const isBlacklisted = await tokenBlackListModel.findOne({ token });
+  const isBlacklisted = await findBlacklistedToken(token);
 
   if (isBlacklisted) {
-    return res.status(401).json({
-      message: "Unauthorized access, token is invalid",
-    });
+    throw new ApiError(401, "Unauthorized access, token is invalid");
   }
 
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+  const decoded = verifyToken(token);
 
-    const user = await userModel.findById(decoded.userId).select("+systemUser");
-    if (!user.systemUser) {
-      return res.status(403).json({
-        message: "Forbidden access, not a system user",
-      });
-    }
+  const user = await getSystemUser(decoded.userId);
 
-    req.user = user;
-
-    return next();
-  } catch (err) {
-    return res.status(401).json({
-      message: "Unauthorized access, token is invalid",
-    });
+  if (!user.systemUser) {
+    return new ApiError(403, "Forbidden access, not a system user");
   }
-}
 
-module.exports = {
-  authMiddleware,
-  authSystemUserMiddleware,
-};
+  req.user = user;
+  next();
+});
