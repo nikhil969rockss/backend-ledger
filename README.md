@@ -40,7 +40,7 @@ A robust, production-grade RESTful API for managing financial accounts and trans
 1. **Clone the repository**
 
    ```bash
-   git clone <repository-url>
+   git clone https://github.com/nikhil969rockss/backend-ledger.git
    cd backend-ledger
    ```
 
@@ -446,24 +446,27 @@ Authorization: Bearer <your-jwt-token>
 {
   "statusCode": 200,
   "message": "Accounts retrieved successfully",
-  "data": [
-    {
-      "_id": "507f1f77bcf86cd799439012",
-      "user": "507f1f77bcf86cd799439011",
-      "status": "ACTIVE",
-      "currency": "INR",
-      "createdAt": "2024-04-28T10:35:00.000Z",
-      "updatedAt": "2024-04-28T10:35:00.000Z"
-    },
-    {
-      "_id": "507f1f77bcf86cd799439013",
-      "user": "507f1f77bcf86cd799439011",
-      "status": "ACTIVE",
-      "currency": "INR",
-      "createdAt": "2024-04-28T11:00:00.000Z",
-      "updatedAt": "2024-04-28T11:00:00.000Z"
-    }
-  ]
+  "data": {
+    "accounts": [
+      {
+        "_id": "507f1f77bcf86cd799439012",
+        "user": "507f1f77bcf86cd799439011",
+        "status": "ACTIVE",
+        "currency": "INR",
+        "createdAt": "2024-04-28T10:35:00.000Z",
+        "updatedAt": "2024-04-28T10:35:00.000Z"
+      },
+      {
+        "_id": "507f1f77bcf86cd799439013",
+        "user": "507f1f77bcf86cd799439011",
+        "status": "ACTIVE",
+        "currency": "INR",
+        "createdAt": "2024-04-28T11:00:00.000Z",
+        "updatedAt": "2024-04-28T11:00:00.000Z"
+      }
+    ],
+    "totalAccounts": 2
+  }
 }
 ```
 
@@ -617,6 +620,20 @@ Authorization: Bearer <your-jwt-token>
 }
 ```
 
+"data": {
+"\_id": "507f1f77bcf86cd799439020",
+"fromAccount": "507f1f77bcf86cd799439012",
+"toAccount": "507f1f77bcf86cd799439013",
+"amount": 1000.0,
+"status": "COMPLETED",
+"idempotencyKey": "unique-transaction-id-12345",
+"createdAt": "2024-04-28T12:00:00.000Z",
+"updatedAt": "2024-04-28T12:00:01.000Z"
+}
+}
+
+````
+
 **Already Completed Response (200 OK - Idempotency):**
 
 ```json
@@ -636,7 +653,7 @@ Authorization: Bearer <your-jwt-token>
     }
   }
 }
-```
+````
 
 **In Progress Response (200 OK):**
 
@@ -652,7 +669,7 @@ Authorization: Bearer <your-jwt-token>
 ```json
 {
   "statusCode": 400,
-  "message": "FromAccount, toAccount, amount, idempotencyKey are required",
+  "message": "fromAccount, toAccount, amount, idempotencyKey are required",
   "data": null
 }
 ```
@@ -692,7 +709,7 @@ Authorization: Bearer <your-jwt-token>
 ```json
 {
   "statusCode": 500,
-  "message": "Transaction failed, please try again",
+  "message": "Transaction is Pending due to some issue, please retry after sometime",
   "data": null
 }
 ```
@@ -746,33 +763,22 @@ Content-Type: application/json
 Authorization: Bearer <system-user-jwt-token>
 ```
 
-**Success Response (201 Created):**
+**Success Response (200 OK):**
 
 ```json
 {
-  "statusCode": 201,
-  "message": "Initial funds transaction created successfully",
+  "statusCode": 200,
+  "message": "Intial FUNDS transaction has been completed successfully",
   "data": {
     "_id": "507f1f77bcf86cd799439025",
-    "fromAccount": null,
+    "fromAccount": "507f1f77bcf86cd799439030",
     "toAccount": "507f1f77bcf86cd799439012",
     "amount": 50000.0,
     "status": "COMPLETED",
-    "type": "INITIAL_FUNDS",
     "idempotencyKey": "initial-funds-transaction-001",
     "createdAt": "2024-04-28T13:00:00.000Z",
     "updatedAt": "2024-04-28T13:00:00.000Z"
   }
-}
-```
-
-**Error Response (403 Forbidden - Not System User):**
-
-```json
-{
-  "statusCode": 403,
-  "message": "Access denied - System user authorization required",
-  "data": null
 }
 ```
 
@@ -781,17 +787,37 @@ Authorization: Bearer <system-user-jwt-token>
 ```json
 {
   "statusCode": 400,
-  "message": "toAccount, amount, idempotencyKey are required",
+  "message": "toAccount, amount and idempotencyKey are required",
   "data": null
 }
 ```
 
-**Error Response (404 Not Found - Invalid Account):**
+**Error Response (400 Bad Request - Invalid Account):**
 
 ```json
 {
-  "statusCode": 404,
-  "message": "Account not found",
+  "statusCode": 400,
+  "message": "Invalid toAccount",
+  "data": null
+}
+```
+
+**Error Response (400 Bad Request - System User Account Not Found):**
+
+```json
+{
+  "statusCode": 400,
+  "message": "System user account not found",
+  "data": null
+}
+```
+
+**Error Response (500 Internal Server Error):**
+
+```json
+{
+  "statusCode": 500,
+  "message": "Transaction is Pending due to some issue, please retry after sometime",
   "data": null
 }
 ```
@@ -953,4 +979,4 @@ For additional information or issues:
 
 ---
 
-**Last Updated:** April 28, 2025
+**Last Updated:** April 28, 2026
