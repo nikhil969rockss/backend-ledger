@@ -4,7 +4,7 @@ export const createLedgerEntry = async (
   { account, amount, transaction, type },
   { session },
 ) => {
-  return ledgerModel.create(
+  const ledgerEntry = await ledgerModel.create(
     [
       {
         account,
@@ -15,4 +15,5 @@ export const createLedgerEntry = async (
     ],
     { session },
   );
+  return ledgerEntry[0];
 };

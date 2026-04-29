@@ -9,6 +9,7 @@ import {
 
 export const createAccountController = asyncHandler(async (req, res, next) => {
   const user = req.user;
+  console.log(user);
   const account = await createAccount(user._id);
 
   return res
@@ -20,9 +21,12 @@ export const getUserAccountsController = asyncHandler(
   async (req, res, next) => {
     const user = req.user;
     const accounts = await getAllAccounts(user._id);
-    return res
-      .status(200)
-      .json(new ApiResponse(200, "Accounts retrieved successfully", accounts));
+    return res.status(200).json(
+      new ApiResponse(200, "Accounts retrieved successfully", {
+        accounts,
+        totalAccounts: accounts.length,
+      }),
+    );
   },
 );
 

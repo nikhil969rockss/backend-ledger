@@ -1,3 +1,5 @@
+import dotev from "dotenv";
+dotev.config();
 import nodemailer from "nodemailer";
 
 const TRANSPORTER_CONFIG = {

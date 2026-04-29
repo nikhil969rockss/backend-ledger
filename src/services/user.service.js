@@ -6,7 +6,7 @@ export const getUserByEmailOrID = async ({ id, email }, password = false) => {
 
   return await userModel
     .findOne({
-      $or: [{ _id: id }, { email: email }],
+      $or: [{ _id: id }, { email: email?.toLowerCase() }],
     })
     .select(password ? "+password" : "-password");
 };

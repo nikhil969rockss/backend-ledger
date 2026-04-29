@@ -1,14 +1,14 @@
 import transactionModel from "../models/transaction.model.js";
 
 export const getTransaction = async ({ idempotencyKey }) => {
-  return transactionModel.findOne({ idempotencyKey });
+  return await transactionModel.findOne({ idempotencyKey });
 };
 
 export const createTransaction = async (
   { fromAccount, toAccount, amount, idempotencyKey, status = "PENDING" },
   { session },
 ) => {
-  return transactionModel.create(
+  const transaction = await transactionModel.create(
     [
       {
         fromAccount,
@@ -20,15 +20,17 @@ export const createTransaction = async (
     ],
     { session },
   );
+
+  return transaction[0];
 };
 
 export const updateTransaction = async (
   { transactionId, status },
   { session },
 ) => {
-  return transactionModel.findOneAndUpdate(
+  return await transactionModel.findOneAndUpdate(
     { _id: transactionId },
     { status },
-    { session },
+    { session, new: true },
   );
 };

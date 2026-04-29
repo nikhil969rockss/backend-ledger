@@ -3,10 +3,7 @@ import mongoose from "mongoose";
 import ApiError from "../lib/ApiError.js";
 import ApiResponse from "../lib/ApiResponse.js";
 import asyncHandler from "../lib/asyncHandler.js";
-import {
-  getUserAccountById,
-  getUserAccountByUserId,
-} from "../services/account.service.js";
+import { getUserAccountByUserId } from "../services/account.service.js";
 import {
   getTransaction,
   createTransaction,
@@ -40,11 +37,11 @@ export const createTransactionController = asyncHandler(
     if (!fromAccount || !toAccount || !amount || !idempotencyKey) {
       throw new ApiError(
         400,
-        "FromAccount, toAccount, amount, idempotencyKey are required",
+        "fromAccount, toAccount, amount, idempotencyKey are required",
       );
     }
-    const fromUserAccount = await getUserAccountById({ id: fromAccount });
-    const toUserAccount = await getUserAccountById({ id: toAccount });
+    const fromUserAccount = await getUserAccountByUserId({ id: fromAccount });
+    const toUserAccount = await getUserAccountByUserId({ id: toAccount });
 
     if (!fromUserAccount || !toUserAccount) {
       throw new ApiError(404, "Invalid fromAccount or toAccount");
@@ -120,18 +117,18 @@ export const createTransactionController = asyncHandler(
       const session = await mongoose.startSession();
       session.startTransaction();
 
-      transaction = (
-        await createTransaction(
-          {
-            fromAccount,
-            toAccount,
-            amount,
-            idempotencyKey,
-            status: "PENDING",
-          },
-          { session },
-        )
-      )[0];
+      transaction = await createTransaction(
+        {
+          fromAccount,
+          toAccount,
+          amount,
+          idempotencyKey,
+          status: "PENDING",
+        },
+        { session },
+      );
+
+      console.log(transaction);
 
       /**
        * 6. Create DEBIT ledger entry
@@ -201,7 +198,8 @@ export const createTransactionController = asyncHandler(
         .json(
           new ApiResponse(
             500,
-            "Transaction is Pending due to some issue, please retry after sometime",
+            error.message ||
+              "Transaction is Pending due to some issue, please retry after sometime",
           ),
         );
     }
@@ -211,7 +209,7 @@ export const createTransactionController = asyncHandler(
 export const createInitialFundsTransactionController = asyncHandler(
   async (req, res, next) => {
     const systemUser = req.user;
-    const user = req.user;
+
     const { toAccount, amount, idempotencyKey } = req.body;
 
     if (!toAccount || !amount || !idempotencyKey) {
@@ -220,7 +218,7 @@ export const createInitialFundsTransactionController = asyncHandler(
         "toAccount, amount and idempotencyKey are required",
       );
     }
-    const toUserAccount = await getUserAccountByUserId({ userId: user._id });
+    const toUserAccount = await getUserAccountByUserId({ userId: toAccount });
 
     if (!toUserAccount) {
       throw new ApiError(400, "Invalid toAccount");
@@ -239,23 +237,29 @@ export const createInitialFundsTransactionController = asyncHandler(
     let transaction;
 
     try {
-      transaction = await createTransaction(
+      transaction = (
+        await createTransaction(
+          {
+            fromAccount: fromSystemAccount,
+            toAccount: toUserAccount,
+            amount,
+            idempotencyKey,
+            status: "PENDING",
+          },
+          { session },
+        )
+      )[0];
+      console.log("tranasction", transaction);
+
+      const debitLedgerEntry = await createLedgerEntry(
         {
-          fromAccount: fromSystemAccount,
-          toAccount: toUserAccount,
+          account: fromSystemAccount,
           amount,
-          idempotencyKey,
-          status: "PENDING",
+          transaction: transaction._id,
+          type: "DEBIT",
         },
         { session },
-      )[0];
-
-      const debitLedgerEntry = await createLedgerEntry({
-        account: fromSystemAccount,
-        amount,
-        transaction: transaction._id,
-        type: "DEBIT",
-      });
+      );
 
       const creditLedgerEntry = await createLedgerEntry(
         {
@@ -267,7 +271,7 @@ export const createInitialFundsTransactionController = asyncHandler(
         { session },
       );
 
-      await updateTransaction(
+      const transactionResult = await updateTransaction(
         {
           transactionId: transaction._id,
           status: "COMPLETED",
@@ -284,7 +288,7 @@ export const createInitialFundsTransactionController = asyncHandler(
           new ApiResponse(
             200,
             "Intial FUNDS transaction has been completed successfully",
-            transaction,
+            transactionResult,
           ),
         );
     } catch (error) {
@@ -296,7 +300,8 @@ export const createInitialFundsTransactionController = asyncHandler(
         .json(
           new ApiResponse(
             500,
-            "Transaction is Pending due to some issue, please retry after sometime",
+            error.message ||
+              "Transaction is Pending due to some issue, please retry after sometime",
           ),
         );
     }

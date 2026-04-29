@@ -42,7 +42,7 @@ export const authSystemUserMiddleware = asyncHandler(async (req, res, next) => {
   const user = await getSystemUser(decoded.userId);
 
   if (!user.systemUser) {
-    return new ApiError(403, "Forbidden access, not a system user");
+    throw new ApiError(403, "Forbidden access, not a system user");
   }
 
   req.user = user;
